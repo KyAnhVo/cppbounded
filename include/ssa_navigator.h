@@ -1,8 +1,6 @@
 #ifndef SSA_NAVIGATOR_H
 #define SSA_NAVIGATOR_H
 
-namespace SSA_NAVIGATOR {
-void check_include();
-};
+namespace SSA_NAVIGATOR {};
 
 #endif
