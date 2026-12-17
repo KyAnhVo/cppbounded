@@ -1,13 +1,41 @@
 cmake_minimum_required(VERSION 3.20)
+project(cbounded++ VERSION 1.0 LANGUAGES C CXX)
 
-project(cbounded++ VERSION 1.0 LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+
+
+# ====================== Boilerplate ===========================
 add_executable(cbounded++
   src/main.cpp
   src/ssa_navigator.cpp
+  src/setup.cpp
 )
-target_include_directories(cbounded++
-  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+target_include_directories(cbounded++ PRIVATE 
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-target_compile_features(cbounded++ PRIVATE cxx_std_20)
+
+# ====================== LLVM stuffs ==========================
+
+find_package(LLVM REQUIRED CONFIG)
+message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
+message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
+
+target_include_directories(cbounded++ SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS})
+separate_arguments(LLVM_DEFINITIONS_LIST NATIVE_COMMAND "${LLVM_DEFINITIONS}")
+target_compile_definitions(cbounded++ PRIVATE ${LLVM_DEFINITIONS_LIST})
+
+# Match LLVM's RTTI setting to avoid "undefined reference to typeinfo" errors
+if(NOT LLVM_ENABLE_RTTI)
+  target_compile_options(cbounded++ PRIVATE -fno-rtti)
+endif()
+
+if(LLVM_LINK_LLVM_DYLIB)
+  target_link_libraries(cbounded++ PRIVATE LLVM)      # single shared libLLVM.so
+else()
+  llvm_map_components_to_libnames(LLVM_LIBS core irreader support)
+  target_link_libraries(cbounded++ PRIVATE ${LLVM_LIBS})
+endif()
+
+# =========================== CXX standards and stuffs =============================
+target_compile_features(cbounded++ PRIVATE cxx_std_23)
