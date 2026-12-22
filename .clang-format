@@ -1,1 +1,11 @@
-BasedOnStyle: Google
+# Stroustrup style (clang-format has no preset for it)
+BasedOnStyle: LLVM
+BreakBeforeBraces: Stroustrup
+IndentWidth: 4
+PointerAlignment: Left
+
+# Always brace if/else (and loops)
+InsertBraces: true
+
+# Function bodies never share a line with the signature
+AllowShortFunctionsOnASingleLine: None

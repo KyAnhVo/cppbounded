@@ -16,36 +16,37 @@ namespace ssa_nav {
  * @Note: Only movable, non-copyable
  */
 class SSAModule {
-  llvm::LLVMContext ctx;
-  std::unique_ptr<llvm::Module> module;
+    llvm::LLVMContext ctx;
+    std::unique_ptr<llvm::Module> module;
 
- public:
-  // ================== Constructors / Destructors =====================
+  public:
+    // ================== Constructors / Destructors =====================
 
-  SSAModule() = delete;
-  SSAModule(const SSAModule& other) = delete;
-  SSAModule& operator=(const SSAModule&) = delete;
+    SSAModule() = delete;
+    SSAModule(const SSAModule& other) = delete;
+    SSAModule& operator=(const SSAModule&) = delete;
 
-  /**
-   * Construct via a build path
-   *
-   * @Note If construction fails, is_error() is true.
-   */
-  SSAModule(std::string build_path);
+    /**
+     * Construct via a build path
+     *
+     * @Note If construction fails, is_error() is true.
+     */
+    SSAModule(std::string build_path);
 
-  ~SSAModule();
-  SSAModule(SSAModule&& other);
-  SSAModule& operator=(SSAModule&& other);
+    ~SSAModule();
+    SSAModule(SSAModule&& other);
+    SSAModule& operator=(SSAModule&& other);
 
-  // ====================== conversion operators ======================
+    // ====================== conversion operators ======================
 
-  explicit operator bool() const noexcept {
-    return this->module != std::nullptr_t();
-  }
+    explicit operator bool() const noexcept
+    {
+        return this->module != std::nullptr_t();
+    }
 
-  // ======================= Actual logics ============================
+    // ======================= Actual logics ============================
 };
 
-};  // namespace ssa_nav
+}; // namespace ssa_nav
 
 #endif
