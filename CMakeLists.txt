@@ -9,7 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_executable(cbounded++
   src/main.cpp
   src/ssa_navigator.cpp
-  src/setup.cpp
+  src/load_file.cpp
 )
 target_include_directories(cbounded++ PRIVATE 
   ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -33,9 +33,23 @@ endif()
 if(LLVM_LINK_LLVM_DYLIB)
   target_link_libraries(cbounded++ PRIVATE LLVM)      # single shared libLLVM.so
 else()
-  llvm_map_components_to_libnames(LLVM_LIBS core irreader support)
+  llvm_map_components_to_libnames(LLVM_LIBS
+    core irreader support passes transformutils analysis linker)
   target_link_libraries(cbounded++ PRIVATE ${LLVM_LIBS})
 endif()
 
-# =========================== CXX standards and stuffs =============================
+# ====================== Clang stuffs ==========================
+
+find_package(Clang REQUIRED CONFIG)
+message(STATUS "Using ClangConfig.cmake in: ${Clang_DIR}")
+
+target_include_directories(cbounded++ SYSTEM PRIVATE ${CLANG_INCLUDE_DIRS})
+
+if(CLANG_LINK_CLANG_DYLIB)
+  target_link_libraries(cbounded++ PRIVATE clang-cpp)     # single shared libclang-cpp.so
+else()
+  target_link_libraries(cbounded++ PRIVATE clangTooling)
+endif()
+
+# ================= CXX standards and stuffs ===================
 target_compile_features(cbounded++ PRIVATE cxx_std_23)
