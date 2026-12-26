@@ -1,5 +1,7 @@
 #include "load_file.hpp"
 
+#include <clang/Tooling/CompilationDatabase.h>
+#include <clang/Tooling/JSONCompilationDatabase.h>
 #include <llvm/ADT/SmallString.h>
 #include <llvm/ADT/StringRef.h>
 #include <llvm/IR/LLVMContext.h>
@@ -19,26 +21,86 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 // ==================================================================
 
 std::optional<std::vector<load_file::CompileEntry>>
-load_file::load_compilation_database(const std::string& build_dir)
+load_file::load_compilation_database(const std::string& path) noexcept
 {
     std::vector<load_file::CompileEntry> compile_entries;
 
-    // TODO: iterate and find compilation database
+    // Find path file
+    /**
+     * Find actual file:
+     * - <path>, if is a file
+     * - <path>/compile_commands.json
+     * - <path>/build/compile_commands.json
+     */
+    auto find_compilation_database =
+        [](llvm::StringRef arg) -> std::optional<std::string> {
+        namespace fs = llvm::sys::fs;
+        if (fs::is_regular_file(arg)) {
+            return arg.str();
+        }
+        if (!fs::is_directory(arg)) {
+            return std::nullopt;
+        }
+        for (llvm::StringRef sub : {"", "build"}) {
+            llvm::SmallString<256> p(arg);
+            llvm::sys::path::append(p, sub, "compile_commands.json");
+            if (fs::is_regular_file(p)) {
+                return std::string(p);
+            }
+        }
+        return std::nullopt;
+    };
+    auto compilation_database_path_optional = find_compilation_database(path);
+    if (!compilation_database_path_optional) {
+        return std::nullopt;
+    }
+    std::string compilation_database_path = *compilation_database_path_optional;
 
-    // TODO: Parse compilation database
+    // Parse the compile commands, POSIX only (no Windows, thanks)
+    std::string err;
+    auto db = clang::tooling::JSONCompilationDatabase::loadFromFile(
+        compilation_database_path, err,
+        clang::tooling::JSONCommandLineSyntax::Gnu);
+    if (!db) {
+        return std::nullopt;
+    }
+    auto cmd = db->getAllCompileCommands();
+    std::unordered_set<std::string> seen_files;
+    for (const clang::tooling::CompileCommand& c : cmd) {
+        // skip files not .c or .cpp
+        if (!c.Filename.ends_with(".cpp") && !c.Filename.ends_with(".c")) {
+            continue;
+        }
 
-    return compile_entries;
+        // Construct the absolute path
+        llvm::SmallString<256> abs(c.Filename);
+        llvm::sys::path::make_absolute(c.Directory, abs);
+        llvm::sys::path::remove_dots(abs, true);
+
+        // Skip seen files
+        if (seen_files.contains(abs.str().str())) {
+            continue;
+        }
+
+        // Add the entry in the return vector and the seen set
+        seen_files.insert(abs.str().str());
+        compile_entries.push_back({c.Directory, c.Filename, c.CommandLine});
+    }
+
+    return compile_entries.size() > 0 ? std::optional(compile_entries)
+                                      : std::nullopt;
 }
 
 // ==================================================================
 
 std::optional<std::string>
-load_file::cpp_to_llvm_ir(const load_file::CompileEntry& entry)
+load_file::cpp_to_llvm_ir(const load_file::CompileEntry& entry) noexcept
 {
     llvm::SmallString<128> path_to_file;
     std::error_code err;
@@ -174,7 +236,7 @@ load_file::cpp_to_llvm_ir(const load_file::CompileEntry& entry)
 
 std::unique_ptr<llvm::Module>
 load_file::link_modules(std::vector<std::unique_ptr<llvm::Module>>&& modules,
-                        llvm::LLVMContext& ctx)
+                        llvm::LLVMContext& ctx) noexcept
 {
     std::unique_ptr<llvm::Module> linked_module =
         std::make_unique<llvm::Module>("linked_module", ctx);
@@ -193,7 +255,7 @@ load_file::link_modules(std::vector<std::unique_ptr<llvm::Module>>&& modules,
 
 std::unique_ptr<llvm::Module>
 load_file::load_llvm_ir_to_memory(const std::string& llvm_ir_file,
-                                  llvm::LLVMContext& ctx)
+                                  llvm::LLVMContext& ctx) noexcept
 {
     llvm::SMDiagnostic diag;
     return llvm::parseIRFile(llvm_ir_file, diag, ctx);
@@ -202,7 +264,7 @@ load_file::load_llvm_ir_to_memory(const std::string& llvm_ir_file,
 // ==================================================================
 
 std::unique_ptr<llvm::Module>
-load_file::mem2reg(std::unique_ptr<llvm::Module> module)
+load_file::mem2reg(std::unique_ptr<llvm::Module> module) noexcept
 {
     if (!module) {
         return std::nullptr_t();

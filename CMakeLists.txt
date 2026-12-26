@@ -8,8 +8,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # ====================== Boilerplate ===========================
 add_executable(cbounded++
   src/main.cpp
-  src/ssa_navigator.cpp
   src/load_file.cpp
+  src/program.cpp
 )
 target_include_directories(cbounded++ PRIVATE 
   ${CMAKE_CURRENT_SOURCE_DIR}/include

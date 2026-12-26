@@ -1,7 +1,7 @@
 #include <iostream>
 #include <string>
 
-#include "ssa_navigator.hpp"
+#include "program.hpp"
 
 int main(int argc, char* argv[])
 {
@@ -11,7 +11,8 @@ int main(int argc, char* argv[])
         exit(1);
     }
     std::string build_dir = argv[1];
-    ssa_nav::SSAModule module(build_dir);
+    Program program(build_dir);
+    program.print();
 
     return 0;
 }
